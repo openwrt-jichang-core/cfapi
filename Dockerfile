@@ -7,14 +7,11 @@ WORKDIR /app
 # 复制package.json和package-lock.json
 COPY package*.json ./
 
-# 安装依赖（包括开发依赖，因为需要构建）
-RUN npm ci
+# 安装生产依赖
+RUN npm ci --only=production
 
 # 复制应用源码
 COPY . .
-
-# 构建Next.js应用
-RUN npm run build
 
 # 创建非root用户
 RUN addgroup -g 1001 -S nodejs && \
