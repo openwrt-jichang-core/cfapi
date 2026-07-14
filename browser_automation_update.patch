@@ -1,0 +1,25 @@
+--- a/plugin-skills/browser-automation/SKILL.md
++++ b/plugin-skills/browser-automation/SKILL.md
+@@ -1,3 +1,4 @@
++---
+ name: browser-automation
+ description: Use when controlling web pages with the OpenClaw browser tool, especially multi-step flows, login checks, tab management, or recovery from stale refs/timeouts.
+ user-invocable: false
+@@ -75,3 +78,20 @@
+ - Use one labeled tab per meeting flow, for example `label="meet"`, and reuse it during retries.
++
++## Enhanced Error Handling
++
++When encountering errors:
++1. First, check if the error is recoverable (e.g., stale refs, temporary network issues)
++2. If recoverable, attempt recovery steps before reporting failure
++3. For non-recoverable errors, provide clear guidance to user about next steps
++4. Log error details for debugging purposes
++
++## Best Practices
++
++1. Always verify browser availability before starting operations
++2. Maintain consistent tab management with labels for better tracking
++3. Use snapshot verification before taking actions
++4. Implement proper retry logic for flaky operations
++5. Provide clear feedback when manual intervention is required

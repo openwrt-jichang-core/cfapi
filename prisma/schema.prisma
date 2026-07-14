@@ -1,0 +1,128 @@
+// prisma/schema.prisma
+// 覆盖：域名监控 / SSL 证书 / Tunnel 快照 / Telegram 配置 / 操作日志
+// 邮件路由规则 / 共享收件箱 / 广告配置 / D1&R2&AI 用量日志 等
+
+generator client {
+ provider = "prisma-client-js"
+}
+
+datasource db {
+ provider = "postgresql" // 生产建议 Postgres / PlanetScale，也可换 sqlite 本地跑
+ url = env("DATABASE_URL")
+}
+
+// ---------- 1. 全局域名/账号绑定 ----------
+model CfAccount {
+ id String @id @default(cuid())
+ label String
+ accountId String // Cloudflare account_id
+ apiToken String // 加密存储（见 lib/crypto.ts）
+ createdAt DateTime @default(now())
+ zones Zone[]
+}
+
+model Zone {
+ id String @id @default(cuid())
+ zoneId String @unique // Cloudflare zone_id
+ name String // 域名
+ accountRef CfAccount @relation(fields: [accountId], references: [id])
+ accountId String
+ createdAt DateTime @default(now())
+ certs SslCertificate[]
+ emailRules EmailRule[]
+}
+
+// ---------- 2. 全球域名监控中心（任意域名，非仅 CF 托管）----------
+model Monitor {
+ id String @id @default(cuid())
+ host String // 任意域名/IP
+ type String // "ping" | "tcp"
+ port Int? // tcp 端口，ping 时为空
+ intervalSec Int @default(60)
+ enabled Boolean @default(true)
+ createdAt DateTime @default(now())
+ logs MonitorLog[]
+}
+
+model MonitorLog {
+ id String @id @default(cuid())
+ monitorId String
+ monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+ ok Boolean
+ latencyMs Int?
+ errorMsg String?
+ checkedAt DateTime @default(now())
+
+ @@index([monitorId, checkedAt])
+}
+
+// ---------- 3. SSL 证书永久保存 ----------
+model SslCertificate {
+ id String @id @default(cuid())
+ zone Zone @relation(fields: [zoneId], references: [id])
+ zoneId String
+ provider String // "letsencrypt" | "zerossl" | "cf-edge"
+ domainList String // 逗号分隔，支持泛域名 *.example.com
+ privateKeyEnc String @db.Text // AES 加密后的私钥
+ certChainEnc String @db.Text // AES 加密后的证书链
+ storagePath String // 面板内展示的"保存位置"，如 db://ssl_certificates/{id}
+ issuedAt DateTime @default(now())
+ expiresAt DateTime
+}
+
+// ---------- 4. Telegram 通知配置 ----------
+model NotifyConfig {
+ id String @id @default(cuid())
+ botToken String
+ chatId String
+ enabled Boolean @default(true)
+ updatedAt DateTime @updatedAt
+}
+
+model OperationLog {
+ id String @id @default(cuid())
+ action String // 例如 "dns.update" "proxy.toggle" "ssl.mode"
+ detail String @db.Text
+ success Boolean
+ createdAt DateTime @default(now())
+}
+
+// ---------- 5. 邮件路由 + 共享收件箱 ----------
+model EmailRule {
+ id String @id @default(cuid())
+ zone Zone @relation(fields: [zoneId], references: [id])
+ zoneId String
+ alias String // admin@example.com
+ actionType String // "forward" | "worker"
+ target String // 目标邮箱 或 worker 脚本名
+ enabled Boolean @default(true)
+ createdAt DateTime @default(now())
+}
+
+model SharedInbox {
+ id String @id @default(cuid())
+ token String @unique // 公共访问 token
+ label String
+ createdAt DateTime @default(now())
+ emails ReceivedEmail[]
+}
+
+model ReceivedEmail {
+ id String @id @default(cuid())
+ inbox SharedInbox @relation(fields: [inboxId], references: [id])
+ inboxId String
+ fromAddr String
+ toAddr String
+ subject String
+ bodyHtml String @db.Text
+ bodyText String @db.Text
+ receivedAt DateTime @default(now())
+}
+
+// ---------- 6. 广告位配置（注入到共享收件页）----------
+model AdSlotConfig {
+ id String @id @default(cuid())
+ position String // "top" | "sidebar" | "bottom"
+ htmlCode String @db.Text
+ enabled Boolean @default(true)
+}
